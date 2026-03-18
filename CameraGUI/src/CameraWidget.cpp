@@ -73,22 +73,35 @@ namespace mars
                 std::vector<interfaces::core_objects_exchange>::iterator it;
 
                 windowIDs->clear();
-                control->sensors->getListSensors(&sensorList);
-                for(it=sensorList.begin(); it!=sensorList.end(); ++it)
+                for(unsigned long id=2; id<20; ++id)
                 {
-                    const interfaces::BaseSensor* bs;
-                    bs = control->sensors->getFullSensor(it->index);
-                    const core::CameraSensor *c = dynamic_cast<const core::CameraSensor*>(bs);
-                    if(c)
+                    if(control->graphics->get3DWindow(id))
                     {
                         std::stringstream ss;
-                        ss << c->getWindowID() << ":" << c->getName() << ":color";
+                        ss << id << ":color";
                         windowIDs->addItem(ss.str().c_str());
                         ss.str("");
-                        ss << c->getWindowID() << ":" << c->getName() << ":depth";
+                        ss << id << ":depth";
                         windowIDs->addItem(ss.str().c_str());
                     }
                 }
+
+                // control->sensors->getListSensors(&sensorList);
+                // for(it=sensorList.begin(); it!=sensorList.end(); ++it)
+                // {
+                //     const interfaces::BaseSensor* bs;
+                //     bs = control->sensors->getFullSensor(it->index);
+                //     const core::CameraSensor *c = dynamic_cast<const core::CameraSensor*>(bs);
+                //     if(c)
+                //     {
+                //         std::stringstream ss;
+                //         ss << c->getWindowID() << ":" << c->getName() << ":color";
+                //         windowIDs->addItem(ss.str().c_str());
+                //         ss.str("");
+                //         ss << c->getWindowID() << ":" << c->getName() << ":depth";
+                //         windowIDs->addItem(ss.str().c_str());
+                //     }
+                // }
             }
 
             void CameraWidget::set(int i)
