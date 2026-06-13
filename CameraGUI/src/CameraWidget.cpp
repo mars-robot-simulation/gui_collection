@@ -146,7 +146,11 @@ namespace mars
                         canvas->mutex.lock();
                         if(initImage || canvas->image.width() != w || canvas->image.height() != h)
                         {
+#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
                             canvas->image = QImage(w, h, QImage::Format_RGBA8888);
+#else
+                            canvas->image = QImage(w, h, QImage::Format_ARGB32);
+#endif
                             initImage = false;
                         }
                         // the image is flipped
@@ -161,16 +165,33 @@ namespace mars
                     } else
                     {
                         float *data;
-                        unsigned short *target;
                         int w, h;
                         g->getRTTDepthData(&data, w, h);
                         canvas->mutex.lock();
                         if(initImage || canvas->image.width() != w || canvas->image.height() != h)
                         {
+#if QT_VERSION >= QT_VERSION_CHECK(5, 13, 0)
+                            // Target modern Qt 5.13+ or Qt 6
                             canvas->image = QImage(w, h, QImage::Format_Grayscale16);
+#elif QT_VERSION >= QT_VERSION_CHECK(5, 5, 0)
+                            // Fallback for Qt 5.12 and older (Requires downsampling to 8-bit)
+                            canvas->image = QImage(w, h, QImage::Format_Grayscale8);
+#else
+                            // Legacy legacy fallback (Qt 5.4, 5.0, or Qt 4)
+                            canvas->image = QImage(w, h, QImage::Format_Indexed8);
+
+                            // Create a 256-color grayscale lookup table (LUT)
+                            QVector<QRgb> colorTable;
+                            for (int i = 0; i < 256; ++i) {
+                                colorTable.append(qRgb(i, i, i));
+                            }
+                            canvas->image.setColorTable(colorTable);
+#endif
                             initImage = false;
                         }
-                        target = (unsigned short*)(canvas->image.bits());
+
+#if QT_VERSION >= QT_VERSION_CHECK(5, 13, 0)
+                        unsigned short* target = (unsigned short*)(canvas->image.bits());
                         // convert float32 data to short target
                         float v, max = 0;
                         for(int y=0; y<h; ++y)
@@ -200,6 +221,38 @@ namespace mars
                                 //fprintf(stderr, " %u", target[y*w+x]);
                             }
                         }
+#else
+                        uint8_t *target = (uint8_t*)(canvas->image.bits());
+                        // convert float32 data to short target
+                        float v, max = 0;
+                        for(int y=0; y<h; ++y)
+                        {
+                            for(int x=0; x<w; ++x)
+                            {
+                                v = data[y*w+x];
+                                if(!std::isnan(v) && v>max)
+                                {
+                                    max = v;
+                                }
+                            }
+                        }
+                        for(int y=0; y<h; ++y)
+                        {
+                            for(int x=0; x<w; ++x)
+                            {
+                                v = data[y*w+x];
+                                if(std::isnan(v))
+                                {
+                                    v = 100.0;
+                                }
+                                // linear scale to max value in scene to have a nicer visualization / distinction
+                                v = (v/max)*100.0;
+                                if(v>100.0) v = 100.0;
+                                target[y*w+x] = (uint8_t)(v*0.01*std::numeric_limits<uint8_t>::max());
+                                //fprintf(stderr, " %u", target[y*w+x]);
+                            }
+                        }
+#endif
                         canvas->mutex.unlock();
                         free(data);
                     }
