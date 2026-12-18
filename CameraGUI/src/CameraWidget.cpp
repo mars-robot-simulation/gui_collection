@@ -126,9 +126,63 @@ namespace mars
                                                                 QFileDialog::DontUseNativeDialog);
                 if(!fileName.isNull())
                 {
-                    std::string file = fileName.toStdString();
-                    control->graphics->get3DWindow(currentID)->writeRTTImages();
+                    //std::string file = fileName.toStdString();
+                    //control->graphics->get3DWindow(currentID)->writeRTTImages();
                     // todo: create a qimage and write it to file
+                    if(!depthImage)
+                    {
+                        void *data;
+                        int w, h;
+                        control->graphics->get3DWindow(currentID)->getImageData(&data, w, h);
+                        QImage image(QSize(w, h), QImage::Format_RGBA8888);
+                        char* source = (char*)data;
+                        char* target = (char*)image.bits();
+                        for(int i=0; i<h; ++i)
+                        {
+                            memcpy(target+(h-1-i)*w*4, source+i*w*4, w*4);
+                        }
+                        image.save(fileName);
+                        free(data);
+                    } else
+                    {
+                        float *data;
+                        unsigned short *target;
+                        int w, h;
+                        control->graphics->get3DWindow(currentID)->getRTTDepthData(&data, w, h);
+                        QImage image(QSize(w, h), QImage::Format_Grayscale16);
+                        target = (unsigned short*)(image.bits());
+                        // convert float32 data to short target
+                        float v, max = 0;
+                        for(int y=0; y<h; ++y)
+                        {
+                            for(int x=0; x<w; ++x)
+                            {
+                                v = data[y*w+x];
+                                if(!std::isnan(v) && v>max)
+                                {
+                                    max = v;
+                                }
+                            }
+                        }
+                        for(int y=0; y<h; ++y)
+                        {
+                            for(int x=0; x<w; ++x)
+                            {
+                                v = data[y*w+x];
+                                if(std::isnan(v))
+                                {
+                                    v = 100.0;
+                                }
+                                // linear scale to max value in scene to have a nicer visualization / distinction
+                                v = (v/max)*100.0;
+                                if(v>100.0) v = 100.0;
+                                target[y*w+x] = (unsigned short)(v*0.01*65535);
+                                //fprintf(stderr, " %u", target[y*w+x]);
+                            }
+                        }
+                        image.save(fileName);
+                        free(data);
+                    }
                 }
             }
 
